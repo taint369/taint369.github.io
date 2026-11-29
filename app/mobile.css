@@ -1,0 +1,14 @@
+/* Điều chỉnh cho màn hình điện thoại và vùng an toàn (tai thỏ, thanh home) */
+body { -webkit-text-size-adjust: 100%; padding-bottom: env(safe-area-inset-bottom); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+        padding-top: max(20px, env(safe-area-inset-top)); }
+input, select, textarea { font-size: 16px; } /* tránh iOS tự phóng to khi chạm vào ô nhập */
+button, .btn, a.btn { min-height: 40px; }
+@media (max-width: 640px) {
+  header { flex-direction: column; align-items: stretch; gap: 10px; }
+  header .row { flex-wrap: wrap; }
+  header .row > * { flex: 1 1 140px; }
+  .nav { overflow-x: auto; white-space: nowrap; }
+  table { font-size: 13px; }
+  dialog { width: calc(100vw - 16px); max-width: none; margin: 8px auto; }
+}
