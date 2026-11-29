@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đang đăng nhập…</title></head>
+<body style="font-family:system-ui,sans-serif;padding:24px">
+<p id="m">Đang hoàn tất đăng nhập Facebook…</p>
+<script>
+// Trang nhận kết quả từ Facebook (địa chỉ này nằm trong "Valid OAuth Redirect URIs").
+(function () {
+  var href = location.href;
+  try {
+    if (window.opener && !window.opener.closed) {           // chế độ cửa sổ bật lên
+      window.opener.postMessage({ fbOauth: href }, location.origin);
+      window.close();
+      document.getElementById("m").textContent = "Xong. Bạn có thể đóng cửa sổ này.";
+      return;
+    }
+  } catch (e) { /* chuyển sang chế độ chuyển trang */ }
+  try {                                                       // chế độ chuyển trang (app đã cài)
+    localStorage.setItem("adsctl:fb_resume", JSON.stringify({ href: href, ts: Date.now() }));
+  } catch (e) { /* bỏ qua */ }
+  location.replace("./#token");
+})();
+</script></body></html>

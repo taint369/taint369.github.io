@@ -1,0 +1,6 @@
+{
+  "appId": "vn.adscontrol.app",
+  "appName": "Ads Control",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}

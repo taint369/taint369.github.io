@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ads Control">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Ads Control</title>
+<link rel="stylesheet" href="ui/styles.css">
+<link rel="stylesheet" href="app/mobile.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Ads Control <span id="mode" class="badge"></span> <span id="auto" class="badge"></span></h1>
+      <div class="sub" id="sync"></div>
+    </div>
+    <div class="row">
+      <select id="accSwitch" class="hidden" aria-label="Tài khoản quảng cáo" title="Chọn tài khoản quảng cáo"></select>
+      <select id="days" aria-label="Khoảng thời gian">
+        <option value="1">Hôm nay</option>
+        <option value="3">3 ngày</option>
+        <option value="7" selected>7 ngày</option>
+        <option value="14">14 ngày</option>
+        <option value="30">30 ngày</option>
+      </select>
+      <a class="btn" id="openAm" href="https://adsmanager.facebook.com/" target="_blank" rel="noopener noreferrer"
+         title="Mở Ads Manager bằng phiên đăng nhập Facebook của trình duyệt. Nếu hết phiên, Facebook sẽ hiện trang đăng nhập rồi quay lại Ads Manager.">Mở Ads Manager ↗</a>
+      <button class="primary" id="syncBtn">Đồng bộ ngay</button>
+    </div>
+  </header>
+
+  <div class="nav" role="tablist">
+    <button id="navOverview" class="on" role="tab">Tổng quan</button>
+    <button id="navSettings" role="tab">Cài đặt</button>
+  </div>
+
+  <div id="error"></div>
+
+  <!-- ========== TỔNG QUAN ========== -->
+  <section id="viewOverview">
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card">
+      <h2>Diễn biến theo ngày</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="chart"></div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2>Campaign</h2>
+      <div class="scroll"><table id="tbl"></table></div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2>Cảnh báo gần đây</h2>
+      <div id="alerts"></div>
+    </div>
+  </section>
+
+  <!-- ========== CÀI ĐẶT ========== -->
+  <section id="viewSettings" class="hidden stack" style="margin-top:12px">
+    <div class="card">
+      <h2>Nguồn dữ liệu</h2>
+      <div class="form two">
+        <label>Chế độ
+          <select id="fMode">
+            <option value="mock">Dữ liệu mẫu (dùng thử)</option>
+            <option value="live">Facebook thật (Meta Marketing API)</option>
+          </select>
+        </label>
+        <label>ID tài khoản quảng cáo
+          <input id="fAccount" placeholder="act_1234567890" autocomplete="off">
+        </label>
+        <label>Access token
+          <input id="fToken" type="password" placeholder="Để trống = giữ token đã lưu" autocomplete="off">
+          <div class="hint" id="tokenHint"></div>
+        </label>
+        <label>Phiên bản API
+          <input id="fVersion" placeholder="v23.0">
+        </label>
+        <label>Meta App ID (dùng cho "Đăng nhập bằng Facebook")
+          <input id="fAppId" placeholder="Để trống nếu dán token thủ công" autocomplete="off">
+        </label>
+        <div>
+          <div class="sub" style="margin-bottom:4px">Cách đăng nhập hiện tại</div>
+          <div id="loginInfo" style="font-size:13px"></div>
+          <button id="fbLoginBtn" style="margin-top:6px">Đăng nhập bằng Facebook…</button>
+        </div>
+        <label>Đơn vị nhỏ nhất của tiền tệ (budget offset)
+          <input id="fOffset" type="number" min="1" step="1">
+          <div class="hint">VND = 1, USD = 100</div>
+        </label>
+        <label>Mã tiền tệ hiển thị
+          <input id="fCurrency" placeholder="VND">
+        </label>
+        <label>Múi giờ tài khoản quảng cáo (UTC+)
+          <input id="fTz" type="number" min="-12" max="14" step="1">
+        </label>
+        <label>Loại chuyển đổi cần đếm (ưu tiên từ trái sang phải, cách nhau bằng dấu phẩy)
+          <input id="fConv" placeholder="omni_purchase, purchase, lead">
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Đồng bộ &amp; tự động hoá</h2>
+      <div class="form two">
+        <label>Tự đồng bộ và kiểm tra mỗi (phút, tối thiểu 5)
+          <input id="fInterval" type="number" min="5" step="1">
+        </label>
+        <label>Số ngày dữ liệu giữ lại khi đồng bộ
+          <input id="fSyncDays" type="number" min="1" max="90" step="1">
+        </label>
+      </div>
+      <label class="check" style="margin-top:12px">
+        <input id="fAuto" type="checkbox">
+        <span><strong>Tự động thực thi</strong> (tạm dừng campaign, đổi ngân sách thật trên Facebook).
+          Tắt = dry-run, chỉ ghi "sẽ làm gì". Nên chạy dry-run vài ngày trước.</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>Tự tắt campaign khi tiêu đủ tiền mà không có kết quả</h2>
+      <label class="check">
+        <input id="fQsOn" type="checkbox">
+        <span><strong>Bật luật này.</strong> Khi một campaign đang chạy đã tiêu đến số tiền bạn đặt mà chưa có tin nhắn,
+          bình luận hay kết quả nào, tiện ích sẽ tắt campaign đó.</span>
+      </label>
+      <div class="form two" style="margin-top:12px">
+        <label>Số tiền chi tiêu do bạn đặt (mức chung)
+          <input id="fQsSpend" type="number" min="1" step="1000">
+          <div class="hint">Áp dụng cho mọi campaign không có tên trong danh sách “Số tiền theo tên campaign” bên dưới.</div>
+        </label>
+        <label>Tính chi tiêu trong (ngày)
+          <input id="fQsWindow" type="number" min="1" max="30" step="1">
+          <div class="hint">1 = chỉ tính hôm nay; 3 = cộng dồn 3 ngày gần nhất.</div>
+        </label>
+      </div>
+      <div style="margin-top:12px">
+        <div class="sub" style="margin-bottom:4px">Chỉ tắt khi KHÔNG có bất kỳ thứ nào trong các mục đã chọn:</div>
+        <div class="row" style="gap:16px">
+          <label class="check"><input id="fQsMsg" type="checkbox"> Tin nhắn</label>
+          <label class="check"><input id="fQsCmt" type="checkbox"> Bình luận</label>
+          <label class="check"><input id="fQsConv" type="checkbox"> Chuyển đổi / kết quả (mua hàng, lead)</label>
+          <label class="check"><input id="fQsExtra" type="checkbox"> Kết quả khác (khai báo ở “Loại kết quả khác”)</label>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div style="font-weight:600; margin-bottom:2px">Số tiền theo tên campaign</div>
+        <div class="hint" style="margin:0 0 8px">
+          Gõ một phần tên campaign (không phân biệt hoa/thường và dấu), chọn gợi ý từ danh sách, rồi nhập số tiền.
+          Tên campaign chứa từ khoá đó sẽ dùng số tiền này thay cho mức chung. Nhiều dòng cùng khớp thì dòng có từ khoá dài hơn được ưu tiên.
+        </div>
+        <div id="qsRows" class="stack"></div>
+        <datalist id="campNames"></datalist>
+        <div class="row" style="margin-top:8px">
+          <button id="qsAdd" type="button">+ Thêm campaign</button>
+        </div>
+        <label class="check" style="margin-top:10px">
+          <input id="fQsOnly" type="checkbox">
+          <span>Chỉ áp dụng cho campaign có tên trong danh sách trên (campaign khác không bị tắt)</span>
+        </label>
+        <div id="qsPreview" class="hint" style="margin-top:6px"></div>
+      </div>
+      <div class="form two" style="margin-top:12px">
+        <label>Loại kết quả khác (action_type của Meta, cách nhau bằng dấu phẩy)
+          <input id="fExtra" placeholder="vd. post_reaction, link_click">
+        </label>
+      </div>
+      <div id="qsMode" class="hint" style="margin-top:10px"></div>
+      <div class="hint">Số liệu tin nhắn/bình luận do Meta ghi nhận có độ trễ, và loại hành động của mỗi tài khoản có thể khác nhau.
+        Hãy đối chiếu với Ads Manager và chạy dry-run vài ngày trước khi cho tắt thật.</div>
+    </div>
+
+    <div class="card">
+      <h2>Tự tắt campaign khi chi phí mỗi tin nhắn quá cao</h2>
+      <label class="check">
+        <input id="fMcOn" type="checkbox">
+        <span><strong>Bật luật này.</strong> Khi campaign đã có đủ số tin nhắn tối thiểu mà chi phí trung bình mỗi tin nhắn
+          (chi tiêu ÷ số tin nhắn) vượt mức bạn đặt, tiện ích sẽ tắt campaign đó.</span>
+      </label>
+      <div class="form two" style="margin-top:12px">
+        <label>Chi phí tối đa mỗi tin nhắn (mức chung)
+          <input id="fMcMax" type="number" min="1" step="1000">
+          <div class="hint">Áp dụng cho campaign không có tên trong danh sách bên dưới.</div>
+        </label>
+        <label>Chỉ xét khi đã có ít nhất (tin nhắn)
+          <input id="fMcMin" type="number" min="1" step="1">
+          <div class="hint">Ít tin nhắn thì chi phí trung bình dao động mạnh; đặt số lớn hơn để tránh tắt oan.</div>
+        </label>
+        <label>Tính trong (ngày)
+          <input id="fMcWindow" type="number" min="1" max="30" step="1">
+          <div class="hint">1 = chỉ hôm nay; 3 = cộng dồn 3 ngày gần nhất.</div>
+        </label>
+      </div>
+      <div style="margin-top:14px">
+        <div style="font-weight:600; margin-bottom:2px">Chi phí tối đa theo tên campaign</div>
+        <div class="hint" style="margin:0 0 8px">Gõ một phần tên campaign rồi nhập mức tối đa mỗi tin nhắn. Quy tắc khớp tên giống luật bên trên.</div>
+        <div id="mcRows" class="stack"></div>
+        <div class="row" style="margin-top:8px"><button id="mcAdd" type="button">+ Thêm campaign</button></div>
+        <label class="check" style="margin-top:10px">
+          <input id="fMcOnly" type="checkbox">
+          <span>Chỉ áp dụng cho campaign có tên trong danh sách trên (campaign khác không bị tắt)</span>
+        </label>
+      </div>
+      <div class="hint" style="margin-top:10px">Tắt thật chỉ xảy ra khi bật “Tự động thực thi”; nếu không chỉ có cảnh báo DRY-RUN.
+        Số tin nhắn do Meta ghi nhận có độ trễ, nên hãy đối chiếu với Ads Manager trước khi cho tắt thật.</div>
+    </div>
+
+    <div class="card">
+      <h2>Giới hạn chi tiêu tài khoản (cách ngưỡng thanh toán)</h2>
+      <label class="check">
+        <input id="fSgOn" type="checkbox">
+        <span><strong>Bật luật này.</strong> Tiện ích đọc ngưỡng thanh toán và chi tiêu chưa thanh toán của <b>tài khoản quảng cáo</b>,
+          rồi tự đặt <b>giới hạn chi tiêu tài khoản</b> để chi tiêu dừng lại cách ngưỡng một khoảng an toàn. Sau khi Facebook thu tiền và
+          chi tiêu chưa thanh toán về 0, giới hạn tự được nâng lên cho chu kỳ mới.</span>
+      </label>
+      <div class="form two" style="margin-top:12px">
+        <label>Dừng cách ngưỡng thanh toán (khoảng an toàn)
+          <input id="fSgMargin" type="number" min="0" step="10000">
+          <div class="hint">Ví dụ 100.000: nếu ngưỡng là 1.000.000 thì chi tiêu chưa thanh toán sẽ bị chặn ở 900.000.</div>
+        </label>
+        <label>Ngưỡng thanh toán nhập tay (tuỳ chọn)
+          <input id="fSgThreshold" type="number" min="0" step="10000" placeholder="0 = đọc từ Facebook">
+          <div class="hint">Chỉ cần nhập khi tiện ích báo không đọc được ngưỡng từ Facebook.</div>
+        </label>
+      </div>
+      <div id="sgStatus" class="hint" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:8px"><button id="sgClear" type="button">Gỡ giới hạn chi tiêu đã đặt</button></div>
+      <div class="hint" style="margin-top:8px">Chỉ ghi lên Facebook khi bật “Tự động thực thi”; nếu không chỉ có cảnh báo DRY-RUN.
+        Giới hạn chi tiêu là tổng chi tiêu trọn đời của tài khoản. Nếu tài khoản đã có giới hạn chặt hơn do bạn tự đặt, tiện ích giữ nguyên và không ghi đè.
+        Chi tiêu vẫn có thể vượt nhẹ vì Facebook cập nhật số liệu có độ trễ.</div>
+    </div>
+
+    <div class="card">
+      <h2>Cảnh báo Telegram (tuỳ chọn)</h2>
+      <div class="form two">
+        <label>Bot token
+          <input id="fTgToken" type="password" placeholder="Để trống = giữ token đã lưu" autocomplete="off">
+        </label>
+        <label>Chat ID
+          <input id="fTgChat" autocomplete="off">
+        </label>
+      </div>
+      <div class="hint">Cảnh báo luôn hiện qua thông báo của trình duyệt; Telegram là kênh thêm.</div>
+    </div>
+
+    <div class="card">
+      <h2>Luật (JSON)</h2>
+      <textarea id="fRules" spellcheck="false" aria-label="Danh sách luật dạng JSON"></textarea>
+      <div class="hint">
+        metric: spend, impressions, clicks, conversions, revenue, ctr, cpc, cpm, cpa, roas, budget_used_pct ·
+        op: &gt; &gt;= &lt; &lt;= · action: alert | pause | scale_budget (kèm budget_pct, max_daily_budget) ·
+        mỗi luật chỉ kích hoạt tối đa 1 lần/ngày/campaign.
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="saveBtn">Lưu cài đặt</button>
+      <button id="defaultRulesBtn">Khôi phục luật mặc định</button>
+      <button class="danger" id="resetBtn">Xoá dữ liệu đã lưu</button>
+    </div>
+    <div id="saveMsg"></div>
+    <div class="sub">
+      Token được lưu trong bộ nhớ của tiện ích trên máy này (không mã hoá). Chỉ cấp quyền <code>ads_read</code>
+      nếu bạn chỉ muốn xem số liệu; chỉ thêm <code>ads_management</code> khi cần tự động tạm dừng/đổi ngân sách.
+    </div>
+  </section>
+</div>
+<dialog id="tokenDialog" aria-labelledby="tdTitle">
+  <h2 id="tdTitle">Kết nối Facebook Ads</h2>
+  <p class="sub" id="tdIntro" style="font-size:13px"></p>
+  <div id="tdReason" class="err hidden"></div>
+  <div class="stack" style="margin-top:12px">
+    <div style="border:1px solid var(--line); border-radius:10px; padding:12px">
+      <strong>Cách 1: Đăng nhập bằng Facebook (khuyên dùng)</strong>
+      <div class="sub" style="margin:4px 0 8px">Dùng phiên đăng nhập Facebook sẵn có của trình duyệt. Token tự làm mới,
+        tiện ích không lưu mật khẩu Facebook của bạn.</div>
+      <label>Meta App ID
+        <input id="tdAppId" inputmode="numeric" placeholder="Dãy số, vd. 1234567890123456" autocomplete="off">
+        <div class="hint">Lấy ở developers.facebook.com → ứng dụng của bạn → Cài đặt → Cơ bản → ID ứng dụng.
+          Không phải tên người dùng Facebook.</div>
+      </label>
+      <details style="margin-top:6px">
+        <summary class="sub" style="cursor:pointer">Cần thiết lập gì ở Facebook?</summary>
+        <ol class="sub" style="margin:6px 0 0; padding-left:18px">
+          <li>Trên developers.facebook.com, tạo app và thêm <b>Facebook Login</b> (kèm <b>Marketing API</b>),
+              rồi chép <b>ID ứng dụng</b> (dãy số) ở Cài đặt → Cơ bản.</li>
+          <li>Trong cài đặt Facebook Login, thêm địa chỉ bên dưới vào <b>Valid OAuth Redirect URIs</b>
+              và bật đăng nhập OAuth cho web.</li>
+          <li>Khi app còn ở chế độ Development, tài khoản Facebook của bạn phải là Admin/Developer/Tester của app.</li>
+        </ol>
+        <div class="row" style="margin-top:6px">
+          <code id="tdRedirect" style="word-break:break-all"></code>
+          <button id="tdCopy" type="button">Sao chép</button>
+        </div>
+        <div class="hint">Tên mục trên Facebook có thể thay đổi theo từng thời điểm.</div>
+      </details>
+      <label style="margin-top:8px">ID Facebook của bạn (tuỳ chọn, để đối chiếu)
+        <input id="tdFbId" inputmode="numeric" placeholder="Dãy số. Để trống = chấp nhận tài khoản đang đăng nhập" autocomplete="off">
+        <div class="hint">Facebook không cho đăng nhập chỉ bằng ID. Ô này chỉ để tiện ích kiểm tra bạn đang đăng nhập đúng tài khoản.
+          Lần đăng nhập đầu tiên tiện ích sẽ hiện và ghi nhớ ID số của bạn.</div>
+      </label>
+      <label id="tdPickWrap" class="hidden" style="margin-top:8px">Chọn tài khoản quảng cáo
+        <select id="tdAccountPick"></select>
+      </label>
+      <button class="primary" id="tdFbLogin" type="button" style="margin-top:8px">Đăng nhập bằng Facebook</button>
+    </div>
+    <div class="sub" style="text-align:center">hoặc</div>
+    <strong style="font-size:13px">Cách 2: dán token thủ công</strong>
+    <label>ID tài khoản quảng cáo
+      <input id="tdAccount" placeholder="act_1234567890" autocomplete="off">
+    </label>
+    <label>Access token
+      <input id="tdToken" type="password" placeholder="Dán token vào đây" autocomplete="off">
+    </label>
+    <details>
+      <summary class="sub" style="cursor:pointer">Lấy token ở đâu?</summary>
+      <ol class="sub" style="margin:6px 0 0; padding-left:18px">
+        <li>Tạo app tại developers.facebook.com và thêm sản phẩm <b>Marketing API</b>.</li>
+        <li>Trong Business Settings, tạo <b>System User</b> và gán quyền vào tài khoản quảng cáo.</li>
+        <li>Tạo token cho System User với quyền <code>ads_read</code> (xem số liệu), thêm
+            <code>ads_management</code> nếu muốn tự tạm dừng/đổi ngân sách.</li>
+        <li>ID tài khoản quảng cáo nằm trong Ads Manager (dạng <code>act_...</code> hoặc dãy số).</li>
+      </ol>
+    </details>
+    <div id="tdMsg"></div>
+  </div>
+  <div class="row" style="margin-top:14px; justify-content:flex-end">
+    <button id="tdSample">Dùng dữ liệu mẫu trước</button>
+    <button id="tdLater">Để sau</button>
+    <button id="tdSave">Kiểm tra &amp; lưu token dán tay</button>
+  </div>
+  <div class="sub" style="margin-top:10px">Token chỉ lưu trên máy này (không mã hoá) và chỉ gửi tới graph.facebook.com.</div>
+</dialog>
+<script type="module" src="app/boot.js"></script>
+</body>
+</html>
